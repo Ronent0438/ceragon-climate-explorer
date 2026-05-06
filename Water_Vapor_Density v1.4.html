@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Climate Explorer &#8212; Ceragon Networks</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+[data-theme="dark"]{--bg:#0a0e1a;--bg2:#111827;--bg3:#1a2235;--card:#141c2e;--border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);--text:#e8eaf0;--muted:#7a8aa0;--shadow:0 2px 16px rgba(0,0,0,0.45);--mhb:rgba(10,14,26,0.85);--mhc:#7a8aa0;}
+[data-theme="light"]{--bg:#f0f4fb;--bg2:#ffffff;--bg3:#e8edf6;--card:#ffffff;--border:rgba(0,0,0,0.09);--border2:rgba(0,0,0,0.16);--text:#1a2235;--muted:#6b7a95;--shadow:0 2px 16px rgba(0,0,0,0.08);--mhb:rgba(255,255,255,0.88);--mhc:#555;}
+:root{--accent:#0ea5e9;--accent2:#f97316;--accent3:#22c55e;--accent4:#a855f7;--red:#ef4444;--blue:#3b82f6;--green:#14b8a6;--amber:#f59e0b;--teal:#06b6d4;--fh:'Syne',sans-serif;--fm:'DM Mono',monospace;--r:12px;--rs:8px;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--fm);font-size:14px;line-height:1.6;min-height:100vh;transition:background .25s,color .25s}
+.top-bar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:68px;position:sticky;top:0;z-index:1000;box-shadow:var(--shadow);transition:background .25s;gap:16px}
+.logo-area{display:flex;align-items:center;gap:14px;flex-shrink:0}
+.logo-img-wrap{background:#fff;border:1px solid rgba(0,0,0,0.1);border-radius:8px;padding:6px 14px;display:flex;align-items:center;height:46px}
+.logo-img{height:26px;width:auto;display:block}
+.divider-v{width:1px;height:32px;background:var(--border2);flex-shrink:0}
+.app-title-wrap{display:flex;flex-direction:column}
+.app-title{font-family:var(--fh);font-size:15px;font-weight:700;color:var(--text);letter-spacing:-.01em;transition:color .25s}
+.app-sub{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.top-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.top-meta{font-size:11px;color:var(--muted);white-space:nowrap}
+.theme-toggle{display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border2);border-radius:24px;padding:5px 10px 5px 12px;cursor:pointer;font-size:12px;color:var(--muted);font-family:var(--fm);transition:all .2s;user-select:none;white-space:nowrap}
+.theme-toggle:hover{border-color:var(--accent);color:var(--text)}
+.toggle-track{width:36px;height:20px;border-radius:10px;background:var(--bg);border:1px solid var(--border2);position:relative;transition:background .25s;flex-shrink:0}
+[data-theme="light"] .toggle-track{background:var(--accent)}
+.toggle-thumb{width:14px;height:14px;border-radius:50%;background:var(--muted);position:absolute;top:2px;left:2px;transition:transform .25s,background .25s}
+[data-theme="light"] .toggle-thumb{transform:translateX(16px);background:#fff}
+/* AUTOCOMPLETE */
+.ac-wrap{position:relative;flex:1;min-width:180px}
+.ac-wrap input{width:100%}
+.ac-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--rs);box-shadow:0 8px 32px rgba(0,0,0,0.4);z-index:9999;max-height:300px;overflow-y:auto;display:none}
+.ac-dropdown.open{display:block}
+.ac-item{padding:9px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);transition:background .12s}
+.ac-item:last-child{border-bottom:none}
+.ac-item:hover,.ac-item.focused{background:var(--bg3)}
+.ac-flag{width:20px;height:15px;border-radius:2px;object-fit:cover;flex-shrink:0}
+.ac-text{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ac-city{font-size:13px;color:var(--text);font-weight:500}
+.ac-city em{color:var(--accent);font-style:normal;font-weight:700}
+.ac-meta{font-size:11px;color:var(--muted)}
+.ac-msg{padding:10px 14px;font-size:12px;color:var(--muted);text-align:center}
+/* LAYOUT */
+.container{max-width:1100px;margin:0 auto;padding:2rem}
+.query-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.5rem;margin-bottom:1.5rem;box-shadow:var(--shadow);transition:background .25s,border-color .25s}
+.panel-title{font-family:var(--fh);font-size:11px;font-weight:600;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin-bottom:1rem}
+.tabs{display:flex;gap:4px;margin-bottom:1.25rem;background:var(--bg3);border-radius:var(--rs);padding:4px;width:fit-content;flex-wrap:wrap}
+.tab{padding:7px 16px;border-radius:6px;font-size:13px;font-family:var(--fm);cursor:pointer;color:var(--muted);border:none;background:transparent;transition:all .2s;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.on{background:var(--bg2);color:var(--accent);border:1px solid var(--border2)}
+.tab.daily-tab.on{color:var(--accent4);border-color:var(--accent4);background:rgba(168,85,247,0.1)}
+.sec{display:none}.sec.on{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
+input[type=text],input[type=number]{flex:1;min-width:180px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);font-family:var(--fm);font-size:14px;padding:10px 14px;outline:none;transition:border .2s,background .25s,color .25s}
+input[type=date]{background:var(--bg3);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);font-family:var(--fm);font-size:14px;padding:10px 14px;outline:none;cursor:pointer;min-width:160px}
+[data-theme="dark"] input[type=date]::-webkit-calendar-picker-indicator{filter:invert(0.8)}
+input:focus{border-color:var(--accent)}input::placeholder{color:var(--muted)}
+.btn{padding:10px 20px;border-radius:var(--rs);font-family:var(--fm);font-size:13px;cursor:pointer;border:1px solid var(--border2);background:var(--bg3);color:var(--text);transition:all .2s;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.pri{background:rgba(14,165,233,0.1);border-color:rgba(14,165,233,0.4);color:var(--accent)}
+.btn.pri:hover{background:rgba(14,165,233,0.22)}
+.btn.purple{background:rgba(168,85,247,0.1);border-color:rgba(168,85,247,0.4);color:var(--accent4)}
+.btn.purple:hover{background:rgba(168,85,247,0.22)}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+/* DAILY */
+.daily-setup{display:flex;flex-direction:column;gap:14px;width:100%}
+.daily-label{font-size:12px;color:var(--muted);margin-bottom:8px}
+.loc-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.25);border-radius:var(--rs);font-size:13px;color:var(--accent4)}
+.loc-pill .clr{cursor:pointer;color:var(--muted);font-size:18px;line-height:1;margin-left:4px}
+.loc-pill .clr:hover{color:var(--red)}
+.no-loc-hint{font-size:12px;color:var(--muted);padding:4px 0 8px}
+/* MAP */
+.map-section{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);margin-top:4px}
+#leaflet-map{height:420px;width:100%;z-index:1}
+.map-instructions{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:500;background:var(--mhb);color:var(--mhc);font-size:11px;padding:5px 14px;border-radius:20px;pointer-events:none;white-space:nowrap;border:1px solid var(--border);font-family:var(--fm)}
+.map-search-overlay{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:600;display:flex;gap:6px;width:calc(100% - 120px);max-width:460px}
+.map-search-overlay .ac-wrap input{background:var(--bg2);border:1px solid var(--border2);box-shadow:var(--shadow)}
+.map-search-overlay .ac-dropdown{z-index:700}
+.map-search-overlay .go-btn{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--rs);color:var(--accent);font-family:var(--fm);font-size:12px;padding:8px 14px;cursor:pointer;white-space:nowrap;box-shadow:var(--shadow);flex-shrink:0}
+.leaflet-control-zoom{border:1px solid var(--border2)!important;border-radius:var(--rs)!important;overflow:hidden}
+.leaflet-control-zoom a{background:var(--bg2)!important;color:var(--text)!important;border-bottom:1px solid var(--border)!important;font-size:16px!important;line-height:26px!important;width:28px!important;height:28px!important}
+.leaflet-popup-content-wrapper{background:var(--card)!important;color:var(--text)!important;border:1px solid var(--border2)!important;border-radius:var(--rs)!important;box-shadow:var(--shadow)!important;font-family:var(--fm)!important;font-size:13px!important}
+.leaflet-popup-tip{background:var(--card)!important}
+/* STATUS */
+.status-bar{padding:12px 16px;border-radius:var(--rs);font-size:13px;margin-bottom:1.5rem;display:none;align-items:center;gap:10px}
+.status-bar.info{background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.25);color:var(--accent)}
+.status-bar.err{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);color:var(--red)}
+.spinner{width:14px;height:14px;border:2px solid rgba(14,165,233,0.2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* ANNUAL */
+.loc-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:1.5rem}
+.loc-name{font-family:var(--fh);font-size:24px;font-weight:700;color:var(--text);display:flex;align-items:center;flex-wrap:wrap;gap:8px;transition:color .25s}
+.loc-name .flag-img{height:26px;width:auto;border-radius:4px;box-shadow:0 1px 6px rgba(0,0,0,0.35);flex-shrink:0}
+.loc-name .name-text{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.loc-coords{font-size:12px;color:var(--muted);margin-top:2px}
+.unit-toggle{display:flex;gap:6px}
+.unit-btn{padding:7px 16px;border-radius:var(--rs);font-family:var(--fm);font-size:13px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all .2s}
+.unit-btn.on{background:rgba(249,115,22,0.12);border-color:rgba(249,115,22,0.4);color:var(--accent2)}
+.year-tag{display:inline-block;padding:3px 10px;background:rgba(14,165,233,0.1);border:1px solid rgba(14,165,233,0.25);border-radius:4px;color:var(--accent);font-size:11px;letter-spacing:.08em;font-family:var(--fm);white-space:nowrap}
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:1.5rem}
+.mcard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;position:relative;overflow:hidden;box-shadow:var(--shadow);transition:background .25s,border-color .25s}
+.mcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.mcard.temp::before{background:linear-gradient(90deg,var(--accent2),var(--red))}
+.mcard.hum::before{background:linear-gradient(90deg,var(--accent),var(--accent4))}
+.mcard.pres::before{background:linear-gradient(90deg,var(--amber),var(--green))}
+.mcard.range::before{background:linear-gradient(90deg,var(--blue),var(--accent3))}
+.mcard.wvd::before{background:linear-gradient(90deg,var(--teal),#6366f1)}
+.mcard-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
+.mcard-val{font-family:var(--fh);font-size:30px;font-weight:700;line-height:1;margin-bottom:4px;color:var(--text)}
+.mcard-sub{font-size:12px;color:var(--muted);margin-bottom:10px}
+.mcard-minmax{display:flex;gap:10px;font-size:12px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap}
+.v-min{color:var(--blue)}.v-max{color:var(--accent2)}.v-avg{color:var(--green)}
+.formula-pill{display:inline-block;font-size:10px;font-family:var(--fm);color:var(--muted);background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:2px 8px;margin-top:6px}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.5rem}
+@media(max-width:700px){.charts-grid{grid-template-columns:1fr}}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;box-shadow:var(--shadow);transition:background .25s,border-color .25s}
+.chart-card.full{grid-column:1/-1}
+.chart-title{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:1rem}
+.chart-inner{position:relative;height:200px}
+.chart-inner.tall{height:240px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:5px}
+.dot{width:12px;height:3px;border-radius:2px;display:inline-block}
+.formula-box{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--teal);border-radius:var(--rs);padding:1rem 1.25rem;margin-bottom:1.5rem;font-size:12px;color:var(--muted)}
+.formula-box strong{color:var(--text);font-weight:500}
+.formula-box code{font-family:var(--fm);font-size:11px;color:var(--teal);background:var(--bg3);padding:2px 6px;border-radius:4px}
+#annual-results{display:none}
+/* HOURLY */
+.daily-results{display:none}
+.daily-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:1.5rem}
+.daily-title{font-family:var(--fh);font-size:22px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:10px}
+.daily-title .flag-img{height:24px;width:auto;border-radius:4px;box-shadow:0 1px 6px rgba(0,0,0,0.3);flex-shrink:0}
+.daily-date-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.3);border-radius:var(--rs);font-size:13px;color:var(--accent4);font-family:var(--fm)}
+.hourly-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:1.5rem}
+.hpill{background:var(--card);border:1px solid var(--border);border-radius:var(--rs);padding:12px 14px;position:relative;overflow:hidden}
+.hpill::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.hpill.t::before{background:linear-gradient(90deg,#f97316,#ef4444)}
+.hpill.h::before{background:linear-gradient(90deg,#0ea5e9,#a855f7)}
+.hpill.p::before{background:linear-gradient(90deg,#f59e0b,#14b8a6)}
+.hpill.w::before{background:linear-gradient(90deg,#06b6d4,#6366f1)}
+.hpill-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.hpill-val{font-family:var(--fh);font-size:22px;font-weight:700;color:var(--text);line-height:1.1}
+.hpill-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.hpill-range{display:flex;gap:10px;font-size:11px;margin-top:6px;padding-top:6px;border-top:1px solid var(--border)}
+.hourly-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.5rem}
+@media(max-width:700px){.hourly-grid{grid-template-columns:1fr}}
+.hourly-grid .full{grid-column:1/-1}
+.hcard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;box-shadow:var(--shadow)}
+.hcard-title{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:1rem}
+.hcard-inner{position:relative;height:200px}
+.hcard-inner.med{height:180px}
+/* FOOTER */
+.sync-badge{display:none;position:fixed;bottom:18px;right:18px;z-index:9999;background:rgba(14,165,233,0.92);color:#fff;font-family:var(--fm);font-size:11px;padding:6px 14px;border-radius:20px;box-shadow:0 2px 12px rgba(0,0,0,0.25);pointer-events:none;transition:opacity .4s}
+.sync-badge{display:none;position:fixed;bottom:18px;right:18px;z-index:9999;background:rgba(14,165,233,0.92);color:#fff;font-family:var(--fm);font-size:11px;padding:6px 14px;border-radius:20px;box-shadow:0 2px 12px rgba(0,0,0,0.25);pointer-events:none;transition:opacity .4s}
+/* DMS coordinate controls */
+.coord-mode-bar{display:flex;background:var(--bg3);border-radius:var(--rs);padding:3px;gap:3px;border:1px solid var(--border)}
+.coord-mode-btn{padding:5px 14px;border-radius:6px;font-family:var(--fm);font-size:12px;cursor:pointer;border:none;background:transparent;color:var(--muted);transition:all .2s;white-space:nowrap}
+.coord-mode-btn:hover{color:var(--text)}
+.coord-mode-btn.on{background:var(--bg2);color:var(--accent);border:1px solid var(--border2)}
+.dms-label{font-size:12px;color:var(--muted);width:28px;flex-shrink:0;font-family:var(--fm)}
+.dms-sep{font-size:16px;color:var(--muted);flex-shrink:0;line-height:1}
+.dms-in{flex:1;min-width:60px!important;max-width:90px;text-align:center;padding:8px 6px!important}
+.dir-toggle{display:flex;border-radius:var(--rs);overflow:hidden;border:1px solid var(--border2);flex-shrink:0}
+.dir-btn{padding:6px 12px;font-family:var(--fm);font-size:13px;font-weight:600;cursor:pointer;border:none;background:var(--bg3);color:var(--muted);transition:all .15s}
+.dir-btn.on{background:rgba(14,165,233,0.15);color:var(--accent)}
+.footer{text-align:center;padding:1.5rem 2rem;font-size:12px;color:var(--muted);border-top:1px solid var(--border);margin-top:1rem;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.footer a{color:var(--accent);text-decoration:none}
+.footer-logo-img{height:18px;width:auto}
+[data-theme="dark"] .footer-logo-img{filter:brightness(0) invert(1);opacity:.5}
+[data-theme="light"] .footer-logo-img{opacity:.7}
+@media(max-width:600px){.top-bar{padding:10px 1rem;height:auto;flex-wrap:wrap}.app-title-wrap,.top-meta{display:none}.container{padding:1rem}}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div class="logo-area">
+    <div class="logo-img-wrap"><img class="logo-img" src="data:image/png;base64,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" alt="Ceragon"/></div>
+    <div class="divider-v"></div>
+    <div class="app-title-wrap">
+      <div class="app-title">&#127777; Climate Explorer</div>
+      <div class="app-sub">Annual Weather Analytics</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="top-meta">Data year: <strong id="hdr-year"></strong> &nbsp;&#183;&nbsp; <span id="unit-origin" style="font-size:10px;opacity:.7"></span></div>
+    <div class="theme-toggle" onclick="toggleTheme()">
+      <span id="theme-icon">&#9728;&#65039;</span>
+      <span id="theme-label">Light</span>
+      <div class="toggle-track"><div class="toggle-thumb"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="query-panel">
+    <div class="panel-title">Query location</div>
+    <div class="tabs">
+      <button class="tab on"        onclick="switchTab('city')">City name</button>
+      <button class="tab"           onclick="switchTab('coords')">Coordinates</button>
+      <button class="tab"           onclick="switchTab('map')">Map pin</button>
+      <button class="tab daily-tab" onclick="switchTab('daily')">&#128197; Daily detail</button>
+    </div>
+    <!-- CITY -->
+    <div id="t-city" class="sec on">
+      <div class="ac-wrap" id="ac-city">
+        <input id="city-in" type="text" placeholder="Type city name&#8230; e.g. Ro &#8594; Rome, Rotterdam&#8230;" autocomplete="off"/>
+        <div class="ac-dropdown" id="dd-city"></div>
+      </div>
+      <button class="btn pri" onclick="fallbackSearch('city-in',false)">Fetch annual climate &#8594;</button>
+    </div>
+    <div class="hint" id="city-hint">Type 2+ characters &#8212; suggestions with country flags appear automatically</div>
+    <!-- COORDS -->
+    <div id="t-coords" class="sec" style="flex-direction:column;align-items:stretch;margin-top:4px;gap:12px">
+
+      <!-- Mode toggle -->
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:12px;color:var(--muted)">Input format:</span>
+        <div class="coord-mode-bar">
+          <button id="mode-dec" class="coord-mode-btn on" onclick="setCoordMode('dec')">Decimal &nbsp;(DD)</button>
+          <button id="mode-dms" class="coord-mode-btn"    onclick="setCoordMode('dms')">DMS &nbsp;(D&#176; M&#8242; S&#8243;)</button>
+        </div>
+        <span id="coord-preview" style="font-size:11px;color:var(--accent);font-family:var(--fm);margin-left:4px"></span>
+      </div>
+
+      <!-- DECIMAL mode -->
+      <div id="coord-dec" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input id="lat-in" type="number" step="0.000001" oninput="updatePreview()" min="-90"  max="90"  placeholder="Latitude  e.g. 48.8566"/>
+        <input id="lon-in" type="number" step="0.000001" oninput="updatePreview()" min="-180" max="180" placeholder="Longitude e.g. 2.3522"/>
+        <button class="btn pri" onclick="goCoords()">Fetch annual climate &#8594;</button>
+      </div>
+
+      <!-- DMS mode -->
+      <div id="coord-dms" style="display:none;flex-direction:column;gap:10px">
+        <!-- Latitude DMS -->
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="dms-label">Lat</span>
+          <input id="lat-d" class="dms-in" oninput="updatePreview()" type="number" min="0" max="90"  step="1"    placeholder="Deg"/>
+          <span class="dms-sep">&#176;</span>
+          <input id="lat-m" class="dms-in" oninput="updatePreview()" type="number" min="0" max="59"  step="1"    placeholder="Min"/>
+          <span class="dms-sep">&#8242;</span>
+          <input id="lat-s" class="dms-in" oninput="updatePreview()" type="number" min="0" max="59.999" step="0.001" placeholder="Sec"/>
+          <span class="dms-sep">&#8243;</span>
+          <div class="dir-toggle" id="lat-dir-toggle">
+            <button id="lat-N" class="dir-btn on" onclick="setDir('lat','N')">N</button>
+            <button id="lat-S" class="dir-btn"    onclick="setDir('lat','S')">S</button>
+          </div>
+        </div>
+        <!-- Longitude DMS -->
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="dms-label">Lon</span>
+          <input id="lon-d" class="dms-in" oninput="updatePreview()" type="number" min="0" max="180" step="1"    placeholder="Deg"/>
+          <span class="dms-sep">&#176;</span>
+          <input id="lon-m" class="dms-in" oninput="updatePreview()" type="number" min="0" max="59"  step="1"    placeholder="Min"/>
+          <span class="dms-sep">&#8242;</span>
+          <input id="lon-s" class="dms-in" oninput="updatePreview()" type="number" min="0" max="59.999" step="0.001" placeholder="Sec"/>
+          <span class="dms-sep">&#8243;</span>
+          <div class="dir-toggle" id="lon-dir-toggle">
+            <button id="lon-E" class="dir-btn on" onclick="setDir('lon','E')">E</button>
+            <button id="lon-W" class="dir-btn"    onclick="setDir('lon','W')">W</button>
+          </div>
+        </div>
+        <!-- Example + fetch -->
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn pri" onclick="goCoords()">Fetch annual climate &#8594;</button>
+          <span style="font-size:11px;color:var(--muted)">Example: Paris = 48&#176; 51&#8242; 24&#8243; N &nbsp;/&nbsp; 2&#176; 21&#8242; 8&#8243; E</span>
+        </div>
+      </div>
+
+    </div>
+    <!-- MAP -->
+    <div id="t-map" class="sec" style="flex-direction:column;align-items:stretch;margin-top:4px">
+      <div class="map-section">
+        <div class="map-search-overlay">
+          <div class="ac-wrap" id="ac-map" style="min-width:0">
+            <input id="map-search-in" type="text" placeholder="Search city on map&#8230;" autocomplete="off"/>
+            <div class="ac-dropdown" id="dd-map"></div>
+          </div>
+          <button class="go-btn" onclick="fallbackSearch('map-search-in',true)">Go</button>
+        </div>
+        <div id="leaflet-map"></div>
+        <div class="map-instructions">&#128432; Scroll to zoom &#183; Drag to pan &#183; Click to pin &#38; fetch</div>
+      </div>
+    </div>
+    <!-- DAILY -->
+    <div id="t-daily" class="sec" style="flex-direction:column;align-items:stretch;margin-top:4px">
+      <div class="daily-setup">
+        <div>
+          <div class="daily-label">&#128205; Location</div>
+          <div id="daily-loc-display"></div>
+        </div>
+        <div>
+          <div class="daily-label">&#128197; Select date</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <input type="date" id="daily-date"/>
+            <button class="btn purple" onclick="fetchHourly()">Fetch hourly data &#8594;</button>
+            <span style="font-size:12px;color:var(--muted)">Any date from 1940 to yesterday</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="status-bar" class="status-bar"><div class="spinner" id="spin"></div><span id="status-msg"></span></div>
+
+  <!-- HOURLY RESULTS -->
+  <div id="hourly-results" class="daily-results">
+    <div class="daily-header">
+      <div>
+        <div class="daily-title" id="hourly-loc-name"></div>
+        <div class="loc-coords" id="hourly-loc-coords"></div>
+      </div>
+      <div id="hourly-date-badge" class="daily-date-badge">&#128197; &#8212;</div>
+    </div>
+    <div class="hourly-summary" id="hourly-summary"></div>
+    <div class="hourly-grid">
+      <div class="hcard full"><div class="hcard-title">Hourly temperature (24 h)</div><div class="hcard-inner" style="height:220px"><canvas id="hc-temp"></canvas></div>
+        <div class="legend" style="margin-top:8px"><span><div class="dot" style="background:#f97316"></div>Temperature</span><span><div class="dot" style="background:#3b82f6"></div>Apparent (feels like)</span></div></div>
+      <div class="hcard"><div class="hcard-title">Hourly relative humidity</div><div class="hcard-inner med"><canvas id="hc-hum"></canvas></div></div>
+      <div class="hcard"><div class="hcard-title">Hourly surface pressure</div><div class="hcard-inner med"><canvas id="hc-pres"></canvas></div></div>
+      <div class="hcard full"><div class="hcard-title">Hourly water vapor density (g/m&#179;)</div><div class="hcard-inner" style="height:200px"><canvas id="hc-wvd"></canvas></div>
+        <div class="legend" style="margin-top:8px"><span><div class="dot" style="background:#06b6d4"></div>Water Vapor Density g/m&#179;</span></div></div>
+    </div>
+  </div>
+
+  <!-- ANNUAL RESULTS -->
+  <div id="annual-results">
+    <div class="loc-header">
+      <div>
+        <div class="loc-name" id="loc-name"></div>
+        <div class="loc-coords" id="loc-coords"></div>
+      </div>
+      <div class="unit-toggle">
+        <button class="unit-btn" id="btn-c" onclick="setUnit('C')">&#176;C Celsius</button>
+        <button class="unit-btn" id="btn-f" onclick="setUnit('F')">&#176;F Fahrenheit</button>
+      </div>
+    </div>
+    <div class="formula-box"><strong>Water Vapor Density</strong> &#8212; Magnus formula: <code>&#961;v = (216.7 &#215; RH / (100 &#215; (T + 273.15))) &#215; 6.112 &#215; exp(17.67 &#215; T / (T + 243.5))</code> &#183; T in &#176;C, RH in %, result in <strong>g/m&#179;</strong></div>
+    <div class="metrics-grid" id="metrics-grid"></div>
+    <div class="charts-grid">
+      <div class="chart-card"><div class="chart-title">Monthly temperature</div><div class="chart-inner"><canvas id="tc"></canvas></div>
+        <div class="legend"><span><div class="dot" style="background:#f97316"></div>Max</span><span><div class="dot" style="background:#14b8a6"></div>Mean</span><span><div class="dot" style="background:#3b82f6"></div>Min</span></div></div>
+      <div class="chart-card"><div class="chart-title">Humidity &amp; pressure</div><div class="chart-inner"><canvas id="hpc"></canvas></div>
+        <div class="legend"><span><div class="dot" style="background:#a855f7"></div>Humidity %</span><span><div class="dot" style="background:#f59e0b"></div>Pressure hPa</span></div></div>
+      <div class="chart-card full"><div class="chart-title">Monthly water vapor density (g/m&#179;)</div><div class="chart-inner tall"><canvas id="wvc"></canvas></div>
+        <div class="legend"><span><div class="dot" style="background:#06b6d4"></div>Max WVD</span><span><div class="dot" style="background:#6366f1"></div>Mean WVD</span><span><div class="dot" style="background:#0ea5e9"></div>Min WVD</span></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="sync-badge" class="sync-badge">&#x21BB; All tabs synced</div>
+<div id="sync-badge" class="sync-badge">&#x21BB; All tabs synced</div>
+<div class="footer">
+  <img class="footer-logo-img" src="data:image/png;base64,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" alt="Ceragon Networks"/>
+  <span>&#183;</span> Data: <a href="https://open-meteo.com" target="_blank">Open-Meteo</a>
+  <span>&#183;</span> Map: <a href="https://leafletjs.com" target="_blank">Leaflet</a> + OpenStreetMap
+  <span>&#183;</span> Flags: <a href="https://flagcdn.com" target="_blank">flagcdn.com</a>
+  <span>&#183;</span> WVD: Magnus equation
+</div>
+
+<script>
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const YEAR=new Date().getFullYear()-1;
+/* Countries/territories that use Fahrenheit */
+const FAHRENHEIT_COUNTRIES = new Set([
+  'US','PR','VI','GU','MP','AS',  // USA & territories
+  'BS','BZ','KY','TC','VG','AI','MS','AG','BB','DM','GD','KN','LC','VC',
+  'TT','JM','HT','DO','CU','MX',  // Caribbean & nearby
+  'PW','FM','MH','NR','WS','TO',  // Pacific islands (some historical)
+]);
+
+/* Auto-detect temperature unit from country code */
+function autoUnit(cc){
+  if(!cc) return 'C';
+  return FAHRENHEIT_COUNTRIES.has(cc.toUpperCase()) ? 'F' : 'C';
+}
+
+/* F_CC alias */
+const F_CC=FAHRENHEIT_COUNTRIES;
+/* Latin American timezones that use Celsius despite America/ prefix */
+const CEL_TZ=new Set(['America/Sao_Paulo','America/Argentina/Buenos_Aires',
+  'America/Lima','America/Bogota','America/Santiago','America/La_Paz',
+  'America/Caracas','America/Guyana','America/Paramaribo','America/Cayenne',
+  'America/Asuncion','America/Montevideo','America/Manaus','America/Belem',
+  'America/Fortaleza','America/Recife','America/Maceio','America/Bahia',
+  'America/Noronha','America/Boa_Vista','America/Porto_Velho','America/Cuiaba',
+  'America/Campo_Grande','America/Eirunepe','America/Rio_Branco']);
+function detectUnit(){
+  try{
+    var loc=navigator.language||'en';
+    var cc=(loc.split('-')[1]||'').toUpperCase();
+    if(cc && FAHRENHEIT_COUNTRIES.has(cc)) return 'F';
+  }catch(e){}
+  try{
+    var tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+    if((tz.startsWith('America/') && !CEL_TZ.has(tz)) ||
+       tz==='Pacific/Honolulu' || tz==='Pacific/Guam' || tz==='Pacific/Saipan')
+      return 'F';
+  }catch(e){}
+  return 'C';
+}
+function detectUnitWithOrigin(){
+  try{
+    var loc=navigator.language||'en';
+    var cc=(loc.split('-')[1]||'').toUpperCase();
+    if(cc && F_CC.has(cc)) return {u:'F',src:'locale: '+loc};
+  }catch(e){}
+  try{
+    var tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+    if((tz.startsWith('America/') && !CEL_TZ.has(tz)) ||
+       tz==='Pacific/Honolulu' || tz==='Pacific/Guam' || tz==='Pacific/Saipan')
+      return {u:'F',src:'timezone'};
+  }catch(e){}
+  return {u:'C',src:'default'};
+}
+var _du=detectUnitWithOrigin();
+let unit=_du.u,cData=null,tcChart=null,hpChart=null,wvChart=null;
+let hTempChart=null,hHumChart=null,hPresChart=null,hWvdChart=null;
+let leafletMap=null,mapMarker=null,mapInitialized=false;
+let currentLat=null,currentLon=null,currentLabel=null,currentCC=null,lastHourlyData=null;
+
+const yd=new Date(); yd.setDate(yd.getDate()-1);
+document.getElementById('daily-date').value=yd.toISOString().split('T')[0];
+document.getElementById('daily-date').max=yd.toISOString().split('T')[0];
+document.getElementById('daily-date').min='1940-01-01';
+document.getElementById('hdr-year').textContent=YEAR;
+// Set correct unit button on load based on auto-detected unit
+document.getElementById('btn-c').classList.toggle('on',unit==='C');
+// Show auto-detected unit source
+var _oel=document.getElementById('unit-origin');
+if(_oel) _oel.textContent='temp: auto-'+unit+' ('+(_du&&_du.src||'default')+')';
+document.getElementById('btn-f').classList.toggle('on',unit==='F');
+
+/* helper: build flag img html */
+function flagImg(cc,size){
+  if(!cc)return '';
+  const c=cc.toLowerCase();
+  if(size==='lg') return '<img class="flag-img" src="https://flagcdn.com/32x24/'+c+'.png" onerror="this.style.display=\'none\'" alt="">';
+  if(size==='md') return '<img src="https://flagcdn.com/20x15/'+c+'.png" style="height:15px;width:20px;border-radius:2px;object-fit:cover;flex-shrink:0" onerror="this.style.display=\'none\'" alt="">';
+  return '<img src="https://flagcdn.com/16x12/'+c+'.png" style="height:12px;width:16px;border-radius:2px;vertical-align:middle" onerror="this.style.display=\'none\'" alt="">';
+}
+
+/* AUTOCOMPLETE */
+function acBind(inputEl,dropdownEl,onSelect){
+  let timer=null,focusIdx=-1,lastQ='',results=[];
+  function hl(t,q){if(!q)return t;return t.replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<em>$1</em>');}
+  function draw(){
+    if(!results.length){dropdownEl.innerHTML='<div class="ac-msg">No results found</div>';}
+    else{
+      dropdownEl.innerHTML=results.map((r,i)=>{
+        const adm=r.admin1?r.admin1+', ':'';
+        const pop=r.population?' &middot; pop. '+Number(r.population).toLocaleString():'';
+        const fg=r.country_code?flagImg(r.country_code,'md'):'<div style="width:20px;height:15px;background:var(--bg3);border-radius:2px;flex-shrink:0"></div>';
+        return '<div class="ac-item'+(i===focusIdx?' focused':'')+'" data-i="'+i+'">'+fg+'<div class="ac-text"><span class="ac-city">'+hl(r.name,lastQ)+'</span><span class="ac-meta">'+adm+(r.country||'')+pop+'</span></div></div>';
+      }).join('');
+      dropdownEl.querySelectorAll('.ac-item').forEach(el=>el.addEventListener('mousedown',e=>{e.preventDefault();pick(results[+el.dataset.i]);}));
+    }
+    dropdownEl.classList.add('open');
+  }
+  function pick(r){
+    inputEl.value=r.name+(r.country?', '+r.country:'');
+    dropdownEl.classList.remove('open');focusIdx=-1;onSelect(r);
+  }
+  async function search(q){
+    lastQ=q;
+    dropdownEl.innerHTML='<div class="ac-msg">Searching\u2026</div>';
+    dropdownEl.classList.add('open');
+    try{
+      const d=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=8&language=en&format=json');
+      results=d.results||[];focusIdx=-1;draw();
+    }catch(e){dropdownEl.innerHTML='<div class="ac-msg">Error fetching suggestions</div>';}
+  }
+  inputEl.addEventListener('input',()=>{const q=inputEl.value.trim();clearTimeout(timer);if(q.length<2){dropdownEl.classList.remove('open');results=[];return;}timer=setTimeout(()=>search(q),280);});
+  inputEl.addEventListener('keydown',e=>{
+    if(!dropdownEl.classList.contains('open'))return;
+    if(e.key==='ArrowDown'){e.preventDefault();focusIdx=Math.min(focusIdx+1,results.length-1);draw();}
+    else if(e.key==='ArrowUp'){e.preventDefault();focusIdx=Math.max(focusIdx-1,-1);draw();}
+    else if(e.key==='Enter'){e.preventDefault();if(focusIdx>=0&&results[focusIdx])pick(results[focusIdx]);else if(results.length)pick(results[0]);}
+    else if(e.key==='Escape')dropdownEl.classList.remove('open');
+  });
+  inputEl.addEventListener('blur',()=>setTimeout(()=>dropdownEl.classList.remove('open'),200));
+  inputEl.addEventListener('focus',()=>{if(results.length&&inputEl.value.trim().length>=2)dropdownEl.classList.add('open');});
+}
+
+acBind(document.getElementById('city-in'),document.getElementById('dd-city'),(r)=>fetchClimate(r.latitude,r.longitude,r.name+(r.country?', '+r.country:''),r.country_code));
+acBind(document.getElementById('map-search-in'),document.getElementById('dd-map'),(r)=>flyAndFetch(r.latitude,r.longitude,r.name+(r.country?', '+r.country:''),r.country_code));
+
+function bindDailyAC(){
+  const inp=document.getElementById('daily-city-in'),dd=document.getElementById('dd-daily');
+  if(!inp||!dd)return;
+  acBind(inp,dd,(r)=>{
+    currentLat=r.latitude;currentLon=r.longitude;
+    currentLabel=r.name+(r.country?', '+r.country:'');
+    currentCC=r.country_code||null;
+    updateDailyLocDisplay();
+    showStatus('Location set: '+currentLabel,'info');
+    setTimeout(()=>showStatus(''),3000);
+  });
+}
+
+async function fallbackSearch(inputId,isMap){
+  const q=document.getElementById(inputId).value.trim();
+  if(!q){showStatus('Please enter a city name.','err');return;}
+  try{
+    const d=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1&language=en&format=json');
+    if(!d.results||!d.results.length){showStatus('City not found.','err');return;}
+    const r=d.results[0];
+    if(isMap)flyAndFetch(r.latitude,r.longitude,r.name+(r.country?', '+r.country:''),r.country_code);
+    else fetchClimate(r.latitude,r.longitude,r.name+(r.country?', '+r.country:''),r.country_code);
+  }catch(e){showStatus('Error: '+e.message,'err');}
+}
+
+/* THEME */
+function toggleTheme(){
+  const html=document.documentElement,dark=html.getAttribute('data-theme')==='dark';
+  html.setAttribute('data-theme',dark?'light':'dark');
+  document.getElementById('theme-icon').textContent=dark?'\u2600\uFE0F':'\uD83C\uDF19';
+  document.getElementById('theme-label').textContent=dark?'Light':'Dark';
+  updateMapTiles();
+  if(cData)render(cData);
+  if(lastHourlyData&&document.getElementById('hourly-results').style.display!=='none')renderHourly(lastHourlyData);
+}
+
+/* LEAFLET */
+const TILES={dark:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',light:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'};
+let tileLayer=null;
+function updateMapTiles(){if(!leafletMap)return;const dk=document.documentElement.getAttribute('data-theme')==='dark';if(tileLayer)leafletMap.removeLayer(tileLayer);tileLayer=L.tileLayer(dk?TILES.dark:TILES.light,{attribution:'&copy; OSM &copy; CARTO',maxZoom:19}).addTo(leafletMap);}
+function initMap(){
+  if(mapInitialized)return;mapInitialized=true;
+  leafletMap=L.map('leaflet-map',{zoomControl:true,scrollWheelZoom:true}).setView([20,10],2);
+  updateMapTiles();
+  leafletMap.on('click',e=>{const{lat,lng}=e.latlng;placePin(lat,lng);fetchClimate(+lat.toFixed(4),+lng.toFixed(4),coordLabel(lat,lng),null);});
+}
+function coordLabel(lat,lng){const ns=lat>=0?'N':'S',ew=lng>=0?'E':'W';return Math.abs(lat).toFixed(2)+'\u00B0'+ns+', '+Math.abs(lng).toFixed(2)+'\u00B0'+ew;}
+function placePin(lat,lng){
+  const icon=L.divIcon({className:'',html:'<div style="width:14px;height:14px;border-radius:50%;background:#f97316;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,.5)"></div>',iconSize:[14,14],iconAnchor:[7,7]});
+  if(mapMarker)leafletMap.removeLayer(mapMarker);
+  mapMarker=L.marker([lat,lng],{icon}).addTo(leafletMap);
+  mapMarker.bindPopup('<strong>'+coordLabel(lat,lng)+'</strong><br><span style="font-size:11px;color:#7a8aa0">Fetching\u2026</span>').openPopup();
+}
+function flyAndFetch(lat,lng,label,cc){leafletMap.flyTo([lat,lng],10,{duration:1.1});setTimeout(()=>{placePin(lat,lng);fetchClimate(lat,lng,label,cc);},1200);}
+
+/* TABS */
+function switchTab(t){
+  ['city','coords','map','daily'].forEach((k,i)=>{document.getElementById('t-'+k).classList.toggle('on',k===t);document.querySelectorAll('.tab')[i].classList.toggle('on',k===t);});
+  document.getElementById('city-hint').style.display=t==='city'?'block':'none';
+  if(t==='map'){
+  setTimeout(()=>{
+    initMap();
+    leafletMap.invalidateSize();
+    // If a location is already loaded, fly map there and show pin
+    if(currentLat!==null && currentLon!==null){
+      setTimeout(()=>{
+        var icon=L.divIcon({className:'',
+          html:'<div style="width:14px;height:14px;border-radius:50%;background:#f97316;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,.5)"></div>',
+          iconSize:[14,14],iconAnchor:[7,7]});
+        if(mapMarker) leafletMap.removeLayer(mapMarker);
+        mapMarker=L.marker([currentLat,currentLon],{icon}).addTo(leafletMap);
+        var pf=currentCC?flagImg(currentCC,'sm')+' ':'';
+        mapMarker.bindPopup(pf+'<strong>'+currentLabel+'</strong><br><span style="font-size:11px;color:#7a8aa0">'+YEAR+' loaded ✓</span>').openPopup();
+        leafletMap.flyTo([currentLat,currentLon],Math.max(leafletMap.getZoom(),6),{duration:0.9});
+      },120);
+    }
+  },50);
+}
+  if(t==='coords' && currentLat!==null){
+  document.getElementById('lat-in').value=currentLat.toFixed(6);
+  document.getElementById('lon-in').value=currentLon.toFixed(6);
+}
+if(t==='city' && currentLabel){
+  document.getElementById('city-in').value=currentLabel;
+}
+if(t==='map-search' && currentLabel){
+  var msi=document.getElementById('map-search-in');
+  if(msi) msi.value=currentLabel;
+}
+if(t==='coords' && currentLat!==null){
+  document.getElementById('lat-in').value=currentLat.toFixed(6);
+  document.getElementById('lon-in').value=currentLon.toFixed(6);
+}
+if(t==='city' && currentLabel){
+  document.getElementById('city-in').value=currentLabel;
+}
+if(t==='map-search' && currentLabel){
+  var msi=document.getElementById('map-search-in');
+  if(msi) msi.value=currentLabel;
+}
+if(t==='daily'){updateDailyLocDisplay();document.getElementById('annual-results').style.display='none';}
+  else{document.getElementById('hourly-results').style.display='none';if(cData)document.getElementById('annual-results').style.display='block';}
+}
+
+/* DAILY LOC */
+function updateDailyLocDisplay(){
+  const el=document.getElementById('daily-loc-display');
+  if(currentLabel){
+    const f=currentCC?flagImg(currentCC,'sm'):'';
+    el.innerHTML='<div class="loc-pill">'+f+' '+currentLabel+'<span class="clr" onclick="clearDailyLoc()" title="Clear">\u00D7</span></div>';
+  } else {
+    el.innerHTML='<div class="no-loc-hint">No location set &mdash; fetch annual climate first, or search here:</div>'
+      +'<div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">'
+      +'<div class="ac-wrap" id="ac-daily" style="min-width:220px">'
+      +'<input id="daily-city-in" type="text" placeholder="Type city name\u2026 suggestions appear automatically" autocomplete="off"/>'
+      +'<div class="ac-dropdown" id="dd-daily"></div></div>'
+      +'<button class="btn purple" onclick="fallbackDailySearch()">Set location \u2192</button></div>';
+    setTimeout(bindDailyAC,50);
+  }
+}
+function clearDailyLoc(){currentLat=null;currentLon=null;currentLabel=null;currentCC=null;updateDailyLocDisplay();}
+async function fallbackDailySearch(){
+  const inp=document.getElementById('daily-city-in');if(!inp)return;
+  const q=inp.value.trim();if(!q){showStatus('Enter a city name.','err');return;}
+  try{
+    const d=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1&language=en&format=json');
+    if(!d.results||!d.results.length){showStatus('City not found.','err');return;}
+    const r=d.results[0];currentLat=r.latitude;currentLon=r.longitude;
+    currentLabel=r.name+(r.country?', '+r.country:'');currentCC=r.country_code||null;
+    updateDailyLocDisplay();showStatus('Location set: '+currentLabel,'info');setTimeout(()=>showStatus(''),3000);
+  }catch(e){showStatus('Error: '+e.message,'err');}
+}
+
+/* HELPERS */
+function setUnit(u){unit=u;document.getElementById('btn-c').classList.toggle('on',u==='C');document.getElementById('btn-f').classList.toggle('on',u==='F');if(cData)render(cData);}
+function toF(c){return+(c*9/5+32).toFixed(2)}function cv(c){return unit==='C'?c:toF(c)}function ul(){return unit==='C'?'\u00B0C':'\u00B0F'}
+function f1(v){return v!=null?(+v).toFixed(1):'\u2014'}function f2(v){return v!=null?(+v).toFixed(2):'\u2014'}
+function wvd(T,RH){if(T==null||RH==null)return null;return(216.7*RH/(100*(T+273.15)))*6.112*Math.exp(17.67*T/(T+243.5));}
+function showStatus(msg,type='info'){const b=document.getElementById('status-bar');document.getElementById('status-msg').textContent=msg;b.className='status-bar '+type;b.style.display=msg?'flex':'none';document.getElementById('spin').style.display=type==='info'?'block':'none';}
+async function fetchJSON(url){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
+/* ── COORDINATE MODE ── */
+var coordMode='dec';
+var latDir='N', lonDir='E';
+
+function setCoordMode(m){
+  coordMode=m;
+  document.getElementById('mode-dec').classList.toggle('on',m==='dec');
+  document.getElementById('mode-dms').classList.toggle('on',m==='dms');
+  document.getElementById('coord-dec').style.display=m==='dec'?'flex':'none';
+  document.getElementById('coord-dms').style.display=m==='dms'?'flex':'none';
+  document.getElementById('coord-dms').style.flexDirection='column';
+  document.getElementById('coord-preview').textContent='';
+  // If decimal has values, pre-fill DMS and vice versa
+  if(m==='dms'){
+    var la=parseFloat(document.getElementById('lat-in').value);
+    var lo=parseFloat(document.getElementById('lon-in').value);
+    if(!isNaN(la)&&!isNaN(lo)){ decToDmsFields(la,'lat'); decToDmsFields(lo,'lon'); updatePreview(); }
+  } else {
+    var r=dmsToDecFromFields();
+    if(r){
+      document.getElementById('lat-in').value=r.lat.toFixed(6);
+      document.getElementById('lon-in').value=r.lon.toFixed(6);
+    }
+  }
+}
+
+function setDir(axis,dir){
+  if(axis==='lat'){latDir=dir;document.getElementById('lat-N').classList.toggle('on',dir==='N');document.getElementById('lat-S').classList.toggle('on',dir==='S');}
+  else{lonDir=dir;document.getElementById('lon-E').classList.toggle('on',dir==='E');document.getElementById('lon-W').classList.toggle('on',dir==='W');}
+  updatePreview();
+}
+
+function dmsToDecimal(d,m,s,dir){
+  var dec = Math.abs(d) + m/60 + s/3600;
+  if(dir==='S'||dir==='W') dec=-dec;
+  return dec;
+}
+
+function decToDms(dec){
+  var abs=Math.abs(dec);
+  var d=Math.floor(abs);
+  var mFull=(abs-d)*60;
+  var m=Math.floor(mFull);
+  var s=+((mFull-m)*60).toFixed(3);
+  return{d:d,m:m,s:s};
+}
+
+function decToDmsFields(dec,axis){
+  var r=decToDms(dec);
+  document.getElementById(axis+'-d').value=r.d;
+  document.getElementById(axis+'-m').value=r.m;
+  document.getElementById(axis+'-s').value=r.s;
+  if(axis==='lat'){latDir=dec>=0?'N':'S';document.getElementById('lat-N').classList.toggle('on',dec>=0);document.getElementById('lat-S').classList.toggle('on',dec<0);}
+  else{lonDir=dec>=0?'E':'W';document.getElementById('lon-E').classList.toggle('on',dec>=0);document.getElementById('lon-W').classList.toggle('on',dec<0);}
+}
+
+function dmsToDecFromFields(){
+  var ld=parseFloat(document.getElementById('lat-d').value)||0;
+  var lm=parseFloat(document.getElementById('lat-m').value)||0;
+  var ls=parseFloat(document.getElementById('lat-s').value)||0;
+  var od=parseFloat(document.getElementById('lon-d').value)||0;
+  var om=parseFloat(document.getElementById('lon-m').value)||0;
+  var os=parseFloat(document.getElementById('lon-s').value)||0;
+  if(!ld&&!lm&&!ls&&!od&&!om&&!os) return null;
+  var lat=dmsToDecimal(ld,lm,ls,latDir);
+  var lon=dmsToDecimal(od,om,os,lonDir);
+  return{lat:lat,lon:lon};
+}
+
+function formatDmsLabel(dec,isLat){
+  var r=decToDms(dec);
+  var dir=isLat?(dec>=0?'N':'S'):(dec>=0?'E':'W');
+  return r.d+'\u00B0 '+r.m+'\u2032 '+r.s+'\u2033 '+dir;
+}
+
+function updatePreview(){
+  var el=document.getElementById('coord-preview');
+  if(!el)return;
+  if(coordMode==='dms'){
+    var r=dmsToDecFromFields();
+    if(r){
+      el.textContent='= '+r.lat.toFixed(6)+'\u00B0, '+r.lon.toFixed(6)+'\u00B0';
+    } else {el.textContent='';}
+  } else {
+    var la=parseFloat(document.getElementById('lat-in').value);
+    var lo=parseFloat(document.getElementById('lon-in').value);
+    if(!isNaN(la)&&!isNaN(lo)){
+      el.textContent='= '+formatDmsLabel(la,true)+' / '+formatDmsLabel(lo,false);
+    } else {el.textContent='';}
+  }
+}
+
+function goCoords(){
+  var lat,lon;
+  if(coordMode==='dms'){
+    var r=dmsToDecFromFields();
+    if(!r){showStatus('Please fill in the DMS coordinate fields.','err');return;}
+    lat=r.lat; lon=r.lon;
+  } else {
+    lat=parseFloat(document.getElementById('lat-in').value);
+    lon=parseFloat(document.getElementById('lon-in').value);
+    if(isNaN(lat)||isNaN(lon)){showStatus('Please enter valid decimal coordinates.','err');return;}
+  }
+  if(lat<-90||lat>90||lon<-180||lon>180){showStatus('Coordinates out of range. Lat: \u221290\u201390, Lon: \u2212180\u2013180.','err');return;}
+  var label=formatDmsLabel(lat,true)+' / '+formatDmsLabel(lon,false);
+  fetchClimate(lat,lon,label,null);
+}
+
+
+/* ── CROSS-TAB SYNC ─────────────────────────────────────────── */
+function syncAllTabs(lat, lon, label, cc){
+  // 1. City name input
+  var ci = document.getElementById('city-in');
+  if(ci) ci.value = label;
+
+  // 2. Coordinate inputs (decimal)
+  var li = document.getElementById('lat-in');
+  var lo = document.getElementById('lon-in');
+  if(li) li.value = lat.toFixed(6);
+  if(lo) lo.value = lon.toFixed(6);
+  // Also sync DMS fields
+  if(document.getElementById('lat-d')) decToDmsFields(lat,'lat');
+  if(document.getElementById('lon-d')) decToDmsFields(lon,'lon');
+  updatePreview();
+
+  // 3. Map pin + fly (only if map already initialised — no forced init)
+  if(mapInitialized && leafletMap){
+    // Place or move pin silently (no popup auto-open)
+    var icon=L.divIcon({className:'',
+      html:'<div style="width:14px;height:14px;border-radius:50%;background:#f97316;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,.5)"></div>',
+      iconSize:[14,14],iconAnchor:[7,7]});
+    if(mapMarker) leafletMap.removeLayer(mapMarker);
+    mapMarker = L.marker([lat,lon],{icon}).addTo(leafletMap);
+    var pf = cc ? flagImg(cc,'sm')+' ' : '';
+    mapMarker.bindPopup(pf+'<strong>'+label+'</strong><br><span style="font-size:11px;color:#7a8aa0">'+YEAR+' loaded ✓</span>');
+    // Fly only if view is far away (avoid jarring jump on small moves)
+    var cur = leafletMap.getCenter();
+    var dist = Math.sqrt(Math.pow(cur.lat-lat,2)+Math.pow(cur.lng-lon,2));
+    if(dist > 1) leafletMap.flyTo([lat,lon], Math.max(leafletMap.getZoom(),6), {duration:0.9});
+  }
+
+  // 4. Map search input
+  var ms = document.getElementById('map-search-in');
+  if(ms) ms.value = label;
+
+  // 5. Daily tab location display
+  currentLat=lat; currentLon=lon; currentLabel=label; currentCC=cc||null;
+  updateDailyLocDisplay();
+  // 6. Flash sync badge
+  showSyncBadge();
+}
+function showSyncBadge(){
+  var b=document.getElementById('sync-badge');
+  if(!b)return;
+  b.style.display='block';b.style.opacity='1';
+  clearTimeout(b._t);
+  b._t=setTimeout(()=>{b.style.opacity='0';setTimeout(()=>{b.style.display='none';},400);},2000);
+}
+  // 6. Flash sync badge
+
+/* ── END SYNC ────────────────────────────────────────────────── */
+
+/* ── CROSS-TAB SYNC ─────────────────────────────────────────── */
+/* ── END SYNC ────────────────────────────────────────────────── */
+/* FETCH ANNUAL */
+async function fetchClimate(lat,lon,label,cc){
+  showStatus('Fetching '+YEAR+' climate for '+label+'\u2026');
+  document.getElementById('annual-results').style.display='none';
+  document.getElementById('hourly-results').style.display='none';
+  currentLat=lat;currentLon=lon;currentLabel=label;currentCC=cc||null;
+  const url='https://archive-api.open-meteo.com/v1/archive?latitude='+lat+'&longitude='+lon+'&start_date='+YEAR+'-01-01&end_date='+YEAR+'-12-31&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,relative_humidity_2m_mean,surface_pressure_mean&timezone=auto';
+  try{
+    const d=await fetchJSON(url);
+    if(d.error){showStatus('API error: '+(d.reason||'unknown'),'err');return;}
+    if(!d.daily||!d.daily.time||!d.daily.time.length){showStatus('No data for this location.','err');return;}
+    cData={lat,lon,label,cc:currentCC,daily:d.daily};
+    const detectedUnit=autoUnit(currentCC);setUnit(detectedUnit);
+    render(cData);
+    syncAllTabs(lat,lon,label,currentCC);
+    showStatus('');
+    if(mapMarker){
+      const pf=cc?flagImg(cc,'sm')+' ':'';
+      mapMarker.getPopup().setContent(pf+'<strong>'+label+'</strong><br><span style="font-size:11px;color:#7a8aa0">'+YEAR+' loaded \u2713</span>');
+    }
+  }catch(e){showStatus('Fetch failed: '+e.message,'err');}
+}
+
+/* FETCH HOURLY */
+async function fetchHourly(){
+  const dateVal=document.getElementById('daily-date').value;
+  if(!dateVal){showStatus('Please select a date.','err');return;}
+  if(!currentLat||!currentLon){showStatus('Please set a location first.','err');return;}
+  showStatus('Fetching hourly data for '+currentLabel+' on '+dateVal+'\u2026');
+  document.getElementById('hourly-results').style.display='none';
+  const url='https://archive-api.open-meteo.com/v1/archive?latitude='+currentLat+'&longitude='+currentLon+'&start_date='+dateVal+'&end_date='+dateVal+'&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,surface_pressure&timezone=auto';
+  try{
+    const d=await fetchJSON(url);
+    if(d.error){showStatus('API error: '+(d.reason||'unknown'),'err');return;}
+    if(!d.hourly||!d.hourly.time||!d.hourly.time.length){showStatus('No hourly data for this date.','err');return;}
+    lastHourlyData={date:dateVal,label:currentLabel,lat:currentLat,lon:currentLon,cc:currentCC,hourly:d.hourly};
+    setUnit(autoUnit(currentCC));
+    renderHourly(lastHourlyData);showStatus('');
+  }catch(e){showStatus('Fetch failed: '+e.message,'err');}
+}
+
+/* RENDER HOURLY */
+function renderHourly(d){
+  const h=d.hourly;
+  const labels=h.time.map(t=>{const p=t.split('T');return p[1]?p[1].substring(0,5):t;});
+  const temps=h.temperature_2m||[],appT=h.apparent_temperature||[],hums=h.relative_humidity_2m||[],pres=h.surface_pressure||[];
+  const wvdArr=temps.map((_,i)=>wvd(temps[i],hums[i]));
+  const dt=new Date(d.date+'T12:00:00');
+  const hn=document.getElementById('hourly-loc-name');
+  hn.innerHTML=(d.cc?flagImg(d.cc,'lg'):'')+d.label;
+  document.getElementById('hourly-loc-coords').textContent=d.lat.toFixed(4)+'\u00B0 lat, '+d.lon.toFixed(4)+'\u00B0 lon';
+  document.getElementById('hourly-date-badge').textContent='\uD83D\uDCC5 '+dt.toLocaleDateString('en-GB',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const st=arr=>{const v=arr.filter(x=>x!=null);return v.length?{min:Math.min(...v),max:Math.max(...v),avg:v.reduce((a,b)=>a+b,0)/v.length}:{min:null,max:null,avg:null};};
+  const sT=st(temps),sH=st(hums),sP=st(pres),sW=st(wvdArr);
+  const pk=temps.indexOf(Math.max(...temps.filter(x=>x!=null)));
+  document.getElementById('hourly-summary').innerHTML=
+    '<div class="hpill t"><div class="hpill-label">Temperature</div><div class="hpill-val">'+f1(cv(sT.avg))+'<small style="font-size:13px"> '+ul()+'</small></div><div class="hpill-sub">Peak at '+(labels[pk]||'\u2014')+'</div><div class="hpill-range"><span class="v-min">\u2193 '+f1(cv(sT.min))+ul()+'</span><span class="v-max">\u2191 '+f1(cv(sT.max))+ul()+'</span></div></div>'
+    +'<div class="hpill h"><div class="hpill-label">Humidity</div><div class="hpill-val">'+f1(sH.avg)+'<small style="font-size:13px">%</small></div><div class="hpill-sub">Daily mean</div><div class="hpill-range"><span class="v-min">\u2193 '+f1(sH.min)+'%</span><span class="v-max">\u2191 '+f1(sH.max)+'%</span></div></div>'
+    +'<div class="hpill p"><div class="hpill-label">Pressure</div><div class="hpill-val">'+(sP.avg!=null?Math.round(sP.avg):'\u2014')+'<small style="font-size:13px"> hPa</small></div><div class="hpill-sub">Daily mean</div><div class="hpill-range"><span class="v-min">\u2193 '+(sP.min!=null?Math.round(sP.min):'\u2014')+' hPa</span><span class="v-max">\u2191 '+(sP.max!=null?Math.round(sP.max):'\u2014')+' hPa</span></div></div>'
+    +'<div class="hpill w"><div class="hpill-label">Water Vapor Density</div><div class="hpill-val">'+f2(sW.avg)+'<small style="font-size:12px"> g/m\u00B3</small></div><div class="hpill-sub">Daily mean WVD</div><div class="hpill-range"><span class="v-min">\u2193 '+f2(sW.min)+' g/m\u00B3</span><span class="v-max">\u2191 '+f2(sW.max)+' g/m\u00B3</span></div></div>';
+  const dk=document.documentElement.getAttribute('data-theme')==='dark';
+  const gC=dk?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.06)',tC=dk?'#7a8aa0':'#6b7a95';
+  const cvA=a=>a.map(v=>v!=null?+f1(cv(v)):null);
+  if(hTempChart)hTempChart.destroy();
+  hTempChart=new Chart(document.getElementById('hc-temp'),{type:'line',data:{labels,datasets:[{label:'Temperature',data:cvA(temps),borderColor:'#f97316',backgroundColor:'rgba(249,115,22,0.08)',tension:.4,pointRadius:2,borderWidth:2,fill:true},{label:'Apparent',data:cvA(appT),borderColor:'#3b82f6',backgroundColor:'transparent',tension:.4,pointRadius:2,borderWidth:1.5,borderDash:[4,3],fill:false}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+ul()}}},scales:{y:{ticks:{color:tC,callback:v=>v+ul()},grid:{color:gC}},x:{ticks:{color:tC,maxRotation:0,maxTicksLimit:12},grid:{color:gC}}}}});
+  if(hHumChart)hHumChart.destroy();
+  hHumChart=new Chart(document.getElementById('hc-hum'),{type:'line',data:{labels,datasets:[{label:'Humidity',data:hums.map(v=>v!=null?+f1(v):null),borderColor:'#a855f7',backgroundColor:'rgba(168,85,247,0.1)',tension:.4,pointRadius:2,borderWidth:2,fill:true}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'%'}}},scales:{y:{min:0,max:100,ticks:{color:tC,callback:v=>v+'%'},grid:{color:gC}},x:{ticks:{color:tC,maxRotation:0,maxTicksLimit:8},grid:{color:gC}}}}});
+  if(hPresChart)hPresChart.destroy();
+  hPresChart=new Chart(document.getElementById('hc-pres'),{type:'line',data:{labels,datasets:[{label:'Pressure',data:pres.map(v=>v!=null?+v.toFixed(1):null),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,0.08)',tension:.4,pointRadius:2,borderWidth:2,fill:true}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+' hPa'}}},scales:{y:{ticks:{color:tC,callback:v=>v+' hPa'},grid:{color:gC}},x:{ticks:{color:tC,maxRotation:0,maxTicksLimit:8},grid:{color:gC}}}}});
+  if(hWvdChart)hWvdChart.destroy();
+  hWvdChart=new Chart(document.getElementById('hc-wvd'),{type:'line',data:{labels,datasets:[{label:'WVD',data:wvdArr.map(v=>v!=null?+v.toFixed(2):null),borderColor:'#06b6d4',backgroundColor:'rgba(6,182,212,0.1)',tension:.4,pointRadius:2,borderWidth:2,fill:true}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+' g/m\u00B3'}}},scales:{y:{ticks:{color:tC,callback:v=>v+' g/m\u00B3'},grid:{color:gC}},x:{ticks:{color:tC,maxRotation:0,maxTicksLimit:12},grid:{color:gC}}}}});
+  document.getElementById('hourly-results').style.display='block';
+  document.getElementById('annual-results').style.display='none';
+  document.getElementById('hourly-results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* RENDER ANNUAL */
+function mAgg(arr,dates){const bins=Array.from({length:12},()=>[]);dates.forEach((dt,i)=>{if(arr&&arr[i]!=null)bins[new Date(dt).getMonth()].push(arr[i])});return bins.map(v=>v.length?{min:Math.min(...v),max:Math.max(...v),avg:v.reduce((a,b)=>a+b,0)/v.length}:{min:null,max:null,avg:null});}
+function aStat(arr){const v=(arr||[]).filter(x=>x!=null);if(!v.length)return{min:null,max:null,avg:null};return{min:Math.min(...v),max:Math.max(...v),avg:v.reduce((a,b)=>a+b,0)/v.length};}
+function render(d){
+  const{time,temperature_2m_max:tmax,temperature_2m_min:tmin,temperature_2m_mean:tmean,relative_humidity_2m_mean:rh,surface_pressure_mean:pr}=d.daily;
+  const wvdArr=time.map((_,i)=>wvd(tmean?tmean[i]:null,rh?rh[i]:null));
+  const wvdMx=time.map((_,i)=>wvd(tmax?tmax[i]:null,rh?rh[i]:null));
+  const wvdMn=time.map((_,i)=>wvd(tmin?tmin[i]:null,rh?rh[i]:null));
+  const aT=aStat(tmean),aTx=aStat(tmax),aTn=aStat(tmin),aRh=aStat(rh),aPr=aStat(pr),aW=aStat(wvdArr);
+  const mTx=mAgg(tmax,time),mTn=mAgg(tmin,time),mTm=mAgg(tmean,time),mRh=mAgg(rh,time),mPr=mAgg(pr,time);
+  const mW=mAgg(wvdArr,time),mWx=mAgg(wvdMx,time),mWn=mAgg(wvdMn,time);
+  /* Build location name with big flag */
+  const locEl=document.getElementById('loc-name');
+  locEl.innerHTML=(d.cc?flagImg(d.cc,'lg'):'')+
+    '<span class="name-text">'+d.label+'<span class="year-tag">'+YEAR+'</span></span>';
+  document.getElementById('loc-coords').textContent=d.lat.toFixed(4)+'\u00B0 lat, '+d.lon.toFixed(4)+'\u00B0 lon';
+  document.getElementById('metrics-grid').innerHTML=
+    '<div class="mcard temp"><div class="mcard-label">Temperature \u2014 annual mean</div><div class="mcard-val">'+f1(cv(aT.avg))+'<small style="font-size:17px">'+ul()+'</small></div><div class="mcard-sub">Daily mean across all '+YEAR+'</div><div class="mcard-minmax"><span class="v-min">\u2193 Min '+f1(cv(aTn.min))+ul()+'</span><span class="v-max">\u2191 Max '+f1(cv(aTx.max))+ul()+'</span></div></div>'
+    +'<div class="mcard hum"><div class="mcard-label">Relative humidity</div><div class="mcard-val">'+f1(aRh.avg)+'<small style="font-size:17px">%</small></div><div class="mcard-sub">Annual mean relative humidity</div><div class="mcard-minmax"><span class="v-min">\u2193 '+f1(aRh.min)+'%</span><span class="v-max">\u2191 '+f1(aRh.max)+'%</span><span class="v-avg">avg '+f1(aRh.avg)+'%</span></div></div>'
+    +'<div class="mcard pres"><div class="mcard-label">Surface pressure</div><div class="mcard-val">'+(aPr.avg!=null?Math.round(aPr.avg):'\u2014')+'<small style="font-size:13px"> hPa</small></div><div class="mcard-sub">Annual mean surface pressure</div><div class="mcard-minmax"><span class="v-min">\u2193 '+(aPr.min!=null?Math.round(aPr.min):'\u2014')+' hPa</span><span class="v-max">\u2191 '+(aPr.max!=null?Math.round(aPr.max):'\u2014')+' hPa</span></div></div>'
+    +'<div class="mcard range"><div class="mcard-label">Annual Temp Range (Max\u2212Min)</div><div class="mcard-val">'+(aTx.max!=null&&aTn.min!=null?f1(cv(aTx.max)-cv(aTn.min)):'\u2014')+'<small style="font-size:17px">'+ul()+'</small></div><div class="mcard-sub">Difference between hottest &amp; coldest day</div><div class="mcard-minmax"><span class="v-avg">Mean min '+f1(cv(aTn.avg))+ul()+'</span><span class="v-avg">Mean max '+f1(cv(aTx.avg))+ul()+'</span></div></div>'
+    +'<div class="mcard wvd"><div class="mcard-label">Water vapor density</div><div class="mcard-val">'+f2(aW.avg)+'<small style="font-size:13px"> g/m\u00B3</small></div><div class="mcard-sub">Annual mean \u00B7 Magnus formula</div><div class="mcard-minmax"><span class="v-min">\u2193 '+f2(aW.min)+' g/m\u00B3</span><span class="v-max">\u2191 '+f2(aW.max)+' g/m\u00B3</span></div><div class="formula-pill">\u03C1v = f(T, RH)</div></div>';
+  const dk=document.documentElement.getAttribute('data-theme')==='dark';
+  const gC=dk?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.06)',tC=dk?'#7a8aa0':'#6b7a95';
+  const txA=mTx.map(s=>s.avg!=null?+f1(cv(s.avg)):null),tnA=mTn.map(s=>s.avg!=null?+f1(cv(s.avg)):null),tmA=mTm.map(s=>s.avg!=null?+f1(cv(s.avg)):null);
+  const rhA=mRh.map(s=>s.avg!=null?+s.avg.toFixed(1):null),prA=mPr.map(s=>s.avg!=null?+s.avg.toFixed(1):null);
+  const wMA=mW.map(s=>s.avg!=null?+s.avg.toFixed(2):null),wXA=mWx.map(s=>s.avg!=null?+s.avg.toFixed(2):null),wNA=mWn.map(s=>s.avg!=null?+s.avg.toFixed(2):null);
+  if(tcChart)tcChart.destroy();
+  tcChart=new Chart(document.getElementById('tc'),{type:'line',data:{labels:MONTHS,datasets:[{label:'Max',data:txA,borderColor:'#f97316',tension:.4,pointRadius:3,borderWidth:2,fill:false},{label:'Mean',data:tmA,borderColor:'#14b8a6',tension:.4,pointRadius:3,borderWidth:2,fill:false},{label:'Min',data:tnA,borderColor:'#3b82f6',tension:.4,pointRadius:3,borderWidth:2,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+ul()}}},scales:{y:{ticks:{color:tC,callback:v=>v+ul()},grid:{color:gC}},x:{ticks:{color:tC},grid:{color:gC}}}}});
+  if(hpChart)hpChart.destroy();
+  hpChart=new Chart(document.getElementById('hpc'),{type:'bar',data:{labels:MONTHS,datasets:[{label:'Humidity %',data:rhA,backgroundColor:'rgba(168,85,247,0.45)',borderColor:'#a855f7',borderWidth:1,yAxisID:'y'},{label:'Pressure',data:prA,type:'line',borderColor:'#f59e0b',backgroundColor:'transparent',tension:.4,pointRadius:3,borderWidth:2,yAxisID:'y2'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{color:tC,callback:v=>v+'%'},grid:{color:gC},title:{display:true,text:'Humidity (%)',color:tC,font:{size:11}}},y2:{position:'right',ticks:{color:tC,callback:v=>v+' hPa'},grid:{display:false},title:{display:true,text:'Pressure (hPa)',color:tC,font:{size:11}}}}}});
+  if(wvChart)wvChart.destroy();
+  wvChart=new Chart(document.getElementById('wvc'),{type:'line',data:{labels:MONTHS,datasets:[{label:'Max WVD',data:wXA,borderColor:'#06b6d4',backgroundColor:'rgba(6,182,212,0.07)',tension:.4,pointRadius:4,borderWidth:2,fill:false},{label:'Mean WVD',data:wMA,borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,0.1)',tension:.4,pointRadius:4,borderWidth:2.5,fill:'+1'},{label:'Min WVD',data:wNA,borderColor:'#0ea5e9',backgroundColor:'rgba(14,165,233,0.04)',tension:.4,pointRadius:4,borderWidth:2,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+' g/m\u00B3'}}},scales:{y:{ticks:{color:tC,callback:v=>v+' g/m\u00B3'},grid:{color:gC},title:{display:true,text:'Water Vapor Density (g/m\u00B3)',color:tC,font:{size:11}}},x:{ticks:{color:tC},grid:{color:gC}}}}});
+  document.getElementById('annual-results').style.display='block';
+  document.getElementById('hourly-results').style.display='none';
+  document.getElementById('annual-results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+(function(){
+  var dk=document.documentElement.getAttribute('data-theme')==='dark';
+  document.getElementById('theme-icon').textContent=dk?'🌙':'☀️';
+  document.getElementById('theme-label').textContent=dk?'Dark':'Light';
+})();
+</script>
+</body>
+</html>
